@@ -16,21 +16,25 @@ const Home = () => {
   }
   const handleInput = async(str) => { 
       try {
-         if (!topicContent.trim()) {
-           setError("Please enter a topic or study material.");
-           return;
-         }
+        if (!topicContent.trim()) {
+          setError("Please enter a topic or study material.");
+          return;
+        }
         setError("");
         setLoading(true);
         const type = str.slice(1);
-       
+
         let result = await genrateStudyMaterail(type);
         const data = result?.data;
-         navigate(str, { state: { data } });
+        navigate(str, { state: { data } });
       } catch (error) {
-        console.log(error)
-       setError(error.response?.data?.message ||
-         "Something went wrong. Please try again.");
+        console.log(error);
+        setError(
+          error.response?.data?.message ||
+            "Something went wrong. Please try again.",
+        );
+      } finally {
+        setLoading(false);
       }
        
     }
@@ -75,7 +79,9 @@ const Home = () => {
        </div>
 
        <section className="mt-20 font-normal px-2">
-         <h2 className="text-2xl sm:text-4xl mb-1">What would you like to do?</h2>
+         <h2 className="text-2xl sm:text-4xl mb-1">
+           What would you like to do?
+         </h2>
          <p className="pl-2">
            Choose your mode to begin generating your custom session.
          </p>
@@ -99,8 +105,9 @@ const Home = () => {
                before taking the test.
              </p>
              <button
+               disabled={loading}
                onClick={() => handleInput("/flashcards")}
-               className="relative  w-full py-3 px-6 bg-indigo-600 hover:cursor-pointer hover:bg-indigo-700 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+               className="relative  w-full py-3 px-6 bg-indigo-600 hover:cursor-pointer hover:bg-indigo-700 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
              >
                {loading ? "Generating..." : "Start Learning"}
              </button>
@@ -123,8 +130,9 @@ const Home = () => {
                questions you got wrong.
              </p>
              <button
+               disabled={loading}
                onClick={() => handleInput("/quiz")}
-               className="relative  w-full py-3 px-6 bg-emerald-800 hover:cursor-pointer hover:bg-emerald-900 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+               className="relative  w-full py-3 px-6 bg-emerald-800 hover:cursor-pointer hover:bg-emerald-900 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
              >
                {loading ? "Generating..." : "Take a Test"}
              </button>
