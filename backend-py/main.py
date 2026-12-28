@@ -1,13 +1,14 @@
 from dotenv import load_dotenv
 from fastapi.responses import JSONResponse
-from groq import Groq
-from schemas import GenerateRequest, Flashcards, Quiz
+from langchain_groq import ChatGroq
+from rag.prompt import ask_prompt
+from rag.store import store
+from schemas import GenerateRequest, Flashcards, Quiz,AskRequest
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-load_dotenv()
-groq = Groq()  
+load_dotenv()  
 
 app = FastAPI()
 
@@ -17,6 +18,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+llm = ChatGroq(model="openai/gpt-oss-20b")
 
 @app.get("/health")
 def health():
@@ -34,16 +37,19 @@ SCHEMAS = {"flashcards": Flashcards, "quiz": Quiz}
 @app.post("/api/generate")
 def generate(body: GenerateRequest):
     try:
-        response = groq.chat.completions.create(
-            model="openai/gpt-oss-20b",
-            messages=[{
-                "role": "user",
-                "content": f"{PROMPTS[body.type]}\n\nStudy material:\n{body.title_or_content}",
-            }],
-            response_format={"type": "json_object"},
+        structured_llm = llm.with_structured_output(SCHEMAS[body.type], method="json_schema")
+        result = structured_llm.invoke(
+            f"{PROMPTS[body.type]}\n\nStudy material:\n{body.title_or_content}"
         )
-        result = SCHEMAS[body.type].model_validate_json(response.choices[0].message.content)
         return {"title": body.title_or_content, **result.model_dump()}
     except Exception as error:
         print("Generate error:", error)
         return JSONResponse(status_code=500, content={"message": "Failed to generate study material. Please try again."})
+
+@app.post("/api/ask")
+def ask(body: AskRequest):
+    docs = store.similarity_search(body.question, k=2)
+    context = "\n\n".join(doc.page_content for doc in docs)
+    chain = ask_prompt | llm
+    response = chain.invoke({"context": context, "question": body.question})
+    return {"answer": response.content, "sources": [doc.page_content for doc in docs]}

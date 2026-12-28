@@ -21,3 +21,6 @@ class Question(BaseModel):
 
 class Quiz(BaseModel):
     quiz: list[Question]
+
+class AskRequest(BaseModel):
+    question: str
