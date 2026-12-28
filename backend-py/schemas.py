@@ -24,3 +24,4 @@ class Quiz(BaseModel):
 
 class AskRequest(BaseModel):
     question: str
+    document_id:str

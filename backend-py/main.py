@@ -1,12 +1,16 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from fastapi.responses import JSONResponse
 from langchain_groq import ChatGroq
 from rag.prompt import ask_prompt
 from rag.store import store
 from schemas import GenerateRequest, Flashcards, Quiz,AskRequest
+from uuid import uuid4
+from fastapi import UploadFile, HTTPException
+from rag.loader import load_pdf
+from rag.chunk import chunk_documents
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()  
 
@@ -48,8 +52,26 @@ def generate(body: GenerateRequest):
 
 @app.post("/api/ask")
 def ask(body: AskRequest):
-    docs = store.similarity_search(body.question, k=2)
+    docs = store.similarity_search(body.question,k=2,filter=lambda doc: doc.metadata["document_id"] == body.document_id)
     context = "\n\n".join(doc.page_content for doc in docs)
     chain = ask_prompt | llm
     response = chain.invoke({"context": context, "question": body.question})
     return {"answer": response.content, "sources": [doc.page_content for doc in docs]}
+
+@app.post("/api/upload")
+def upload(file: UploadFile):
+    try:
+        pages = load_pdf(file.file)
+    except Exception:
+        raise HTTPException(400, "Could not read this PDF.")
+
+    chunks = chunk_documents(pages)
+    if not chunks:
+        raise HTTPException(400, "No text found. Scanned PDFs aren't supported yet.")
+
+    document_id = str(uuid4())                 
+    for chunk in chunks:
+        chunk.metadata["document_id"] = document_id
+    store.add_documents(chunks)              
+
+    return {"document_id": document_id, "chunks": len(chunks)}
