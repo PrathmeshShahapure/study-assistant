@@ -54,7 +54,7 @@ def generate(body: GenerateRequest):
 
 @app.post("/api/ask")
 def ask(body: AskRequest):
-    docs = store.similarity_search(body.question,k=2,filter=lambda doc: doc.metadata["document_id"] == body.document_id)
+    docs = store.similarity_search(body.question,k=2,filter={"document_id": body.document_id})
     context = "\n\n".join(doc.page_content for doc in docs)
     chain = ask_prompt | llm
     response = chain.invoke({"context": context, "question": body.question})
