@@ -423,13 +423,13 @@ npm -v
 ## 1. Clone the repository
 
 ```bash
-git clone <your-github-repository-url>
+git clone https://github.com/PrathmeshShahapure/study-assistant.git
 ```
 
 Move into the project:
 
 ```bash
-cd ai-study-assistant
+cd study-assistant
 ```
 
 ---

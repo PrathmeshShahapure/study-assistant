@@ -2,38 +2,114 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../axios.js";
-import { BookText, BookOpenText, FileQuestionMark } from "lucide-react";
+import { BookText, BookOpenText, FileQuestionMark, Plus ,XIcon} from "lucide-react";
 
 const Home = () => {
   const [topicContent, setTopicContent] = useState("");
+
+  const [file, setFile] = useState(null);
+  const [documentId, setDocumentId] = useState("");
+  const [uploading, setUploading] = useState(false);
+ 
+  const [answer, setAnswer] = useState("");
+  const [asking, setAsking] = useState(false);
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  
+  const [pages, setPages] = useState([]);
+
   const navigate = useNavigate();
 
  
   const genrateStudyMaterail = async (type) => { 
     return api.post("/api/generate", { title_or_content: topicContent ,type});
   }
+
   const handleInput = async(str) => { 
       try {
-         if (!topicContent.trim()) {
-           setError("Please enter a topic or study material.");
-           return;
-         }
+        if (!topicContent.trim()) {
+          setError("Please enter a topic or study material.");
+          return;
+        }
         setError("");
         setLoading(true);
         const type = str.slice(1);
-       
+
         let result = await genrateStudyMaterail(type);
         const data = result?.data;
-         navigate(str, { state: { data } });
+        navigate(str, { state: { data } });
       } catch (error) {
-        console.log(error)
-       setError(error.response?.data?.message ||
-         "Something went wrong. Please try again.");
+        console.log(error);
+        setError(
+          error.response?.data?.message ||
+            "Something went wrong. Please try again.",
+        );
+      } finally {
+        setLoading(false);
       }
        
+  }
+  
+  const handleFile = async (e) => {
+    const selected = e.target.files[0];
+    e.target.value = "";
+    if (!selected) return;
+
+    setFile(selected);
+    setDocumentId("");
+    setError("");
+    setUploading(true);
+    setAnswer("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selected);
+      const response = await api.post("/api/upload", formData);
+      setDocumentId(response.data.document_id);
+    } catch (error) {
+      setFile(null);
+      setError(error.response?.data?.detail || "Upload failed.");
+    } finally {
+      setUploading(false);
     }
+  };
+
+  const handleAsk = async () => {
+    if (!topicContent.trim()) {
+      setError("Please type a question.");
+      return;
+    }
+    setError("");
+    setAnswer("");
+    setAsking(true);
+    setPages([]);
+
+    try {
+      const response = await api.post("/api/ask", {
+        document_id: documentId,
+        question: topicContent,
+      });
+      setAnswer(response.data.answer);
+      
+      const uniquePages = [];
+
+      for (const source of response.data.sources) {
+        if (!uniquePages.includes(source.page)) {
+          uniquePages.push(source.page);
+        }
+      }
+      console.log(uniquePages)
+      uniquePages.sort((a, b) => a - b);
+      setPages(uniquePages);
+
+    } catch (error) {
+      console.log(error)
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setAsking(false);
+    }
+  };
   
    return (
      <div className=" mx-auto max-w-7xl  ">
@@ -66,16 +142,82 @@ const Home = () => {
                className={`w-full bg-white p-4 rounded-xl resize-none outline-none font-normal`}
                placeholder="Paste your topic, chapter, or study notes here..."
              />
-             <div className="flex justify-between text-xs mt-2">
-               {error && <p className="text-red-500"> {error}</p>}
-               {topicContent.length}/1000 chars
+           </div>
+           <div className="flex justify-between pt-2">
+             <div className="flex gap-2 items-center mb-1 ">
+               <label className="cursor-pointer">
+                 <Plus className="w-5 " />
+                 <input
+                   type="file"
+                   accept="application/pdf"
+                   className="hidden"
+                   onChange={handleFile}
+                   disabled={uploading}
+                 />
+               </label>
+
+               {file && (
+                 <p className="flex text-sm items-center underline">
+                   {file.name}
+                   {uploading && <p>Uploading...</p>}
+                   <button
+                     type="button"
+                     onClick={() => {
+                       setFile(null);
+                       setAnswer("");
+                       setDocumentId("");
+                     }}
+                     className="ml-2 cursor-pointer"
+                   >
+                     <XIcon className="w-5 " />
+                   </button>
+                 </p>
+               )}
              </div>
+
+             <div>
+               {documentId && (
+                 <button
+                   type="button"
+                   onClick={handleAsk}
+                   disabled={asking}
+                   className="self-end text-sm px-6 py-2 rounded-xl bg-indigo-600 text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                 >
+                   {asking ? "Thinking..." : "Ask"}
+                 </button>
+               )}
+             </div>
+           </div>
+           <div className="flex justify-between text-xs">
+             {error && <p className="text-red-500"> {error}</p>}
+             {topicContent.length}/1000 chars
+           </div>
+
+           {answer && (
+             <p className="bg-white p-4 rounded-xl font-normal whitespace-pre-wrap">
+               {answer}
+             </p>
+           )}
+           <div className="flex justify-between">
+             
+           {documentId && (
+             <p className="text-xs pt-1">
+               The PDF is used only for Ask, not for flashcards or quizzes.
+             </p>
+           )}
+           {answer && pages.length > 0 && (
+             <p className="text-xs  mr-10 pt-1">
+               Based on page: {pages.join(", ")}
+             </p>
+           )}
            </div>
          </section>
        </div>
 
        <section className="mt-20 font-normal px-2">
-         <h2 className="text-2xl sm:text-4xl mb-1">What would you like to do?</h2>
+         <h2 className="text-2xl sm:text-4xl mb-1">
+           What would you like to do?
+         </h2>
          <p className="pl-2">
            Choose your mode to begin generating your custom session.
          </p>
@@ -99,8 +241,9 @@ const Home = () => {
                before taking the test.
              </p>
              <button
+               disabled={loading || !!documentId}
                onClick={() => handleInput("/flashcards")}
-               className="relative  w-full py-3 px-6 bg-indigo-600 hover:cursor-pointer hover:bg-indigo-700 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+               className="relative  w-full py-3 px-6 bg-indigo-600 hover:cursor-pointer hover:bg-indigo-700 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
              >
                {loading ? "Generating..." : "Start Learning"}
              </button>
@@ -123,8 +266,9 @@ const Home = () => {
                questions you got wrong.
              </p>
              <button
+               disabled={loading || !!documentId}
                onClick={() => handleInput("/quiz")}
-               className="relative  w-full py-3 px-6 bg-emerald-800 hover:cursor-pointer hover:bg-emerald-900 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+               className="relative  w-full py-3 px-6 bg-emerald-800 hover:cursor-pointer hover:bg-emerald-900 text-white font-semibold rounded-2xl shadow-md hover:shadow-lg disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
              >
                {loading ? "Generating..." : "Take a Test"}
              </button>
