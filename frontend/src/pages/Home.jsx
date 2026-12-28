@@ -17,6 +17,8 @@ const Home = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   
+  const [pages, setPages] = useState([]);
+
   const navigate = useNavigate();
 
  
@@ -81,6 +83,7 @@ const Home = () => {
     setError("");
     setAnswer("");
     setAsking(true);
+    setPages([]);
 
     try {
       const response = await api.post("/api/ask", {
@@ -88,6 +91,18 @@ const Home = () => {
         question: topicContent,
       });
       setAnswer(response.data.answer);
+      
+      const uniquePages = [];
+
+      for (const source of response.data.sources) {
+        if (!uniquePages.includes(source.page)) {
+          uniquePages.push(source.page);
+        }
+      }
+      console.log(uniquePages)
+      uniquePages.sort((a, b) => a - b);
+      setPages(uniquePages);
+
     } catch (error) {
       console.log(error)
       setError("Something went wrong. Please try again.");
@@ -183,11 +198,19 @@ const Home = () => {
                {answer}
              </p>
            )}
+           <div className="flex justify-between">
+             
            {documentId && (
              <p className="text-xs pt-1">
                The PDF is used only for Ask, not for flashcards or quizzes.
              </p>
            )}
+           {answer && pages.length > 0 && (
+             <p className="text-xs  mr-10 pt-1">
+               Based on page: {pages.join(", ")}
+             </p>
+           )}
+           </div>
          </section>
        </div>
 

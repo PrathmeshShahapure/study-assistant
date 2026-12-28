@@ -56,7 +56,13 @@ def ask(body: AskRequest):
     context = "\n\n".join(doc.page_content for doc in docs)
     chain = ask_prompt | llm
     response = chain.invoke({"context": context, "question": body.question})
-    return {"answer": response.content, "sources": [doc.page_content for doc in docs]}
+    return {
+    "answer": response.content,
+    "sources": [
+        {"page": doc.metadata["page"], "text": doc.page_content}
+        for doc in docs
+    ],
+}
 
 @app.post("/api/upload")
 def upload(file: UploadFile):
