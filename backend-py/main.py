@@ -38,6 +38,8 @@ PROMPTS = {
 }
 SCHEMAS = {"flashcards": Flashcards, "quiz": Quiz}
 
+MAX_SIZE = 2 * 1024 * 1024  
+
 @app.post("/api/generate")
 def generate(body: GenerateRequest):
     try:
@@ -66,6 +68,11 @@ def ask(body: AskRequest):
 
 @app.post("/api/upload")
 def upload(file: UploadFile):
+    if file.size > MAX_SIZE:
+        raise HTTPException(413, "PDF must be 2 MB or smaller.")
+
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(400, "Only PDF files are allowed.")
     try:
         pages = load_pdf(file.file)
     except Exception:
@@ -78,6 +85,11 @@ def upload(file: UploadFile):
     document_id = str(uuid4())                 
     for chunk in chunks:
         chunk.metadata["document_id"] = document_id
-    store.add_documents(chunks)              
+
+    try:
+        store.add_documents(chunks)
+    except Exception as error:
+        print("Embedding error:", error)
+        raise HTTPException(502, "Could not process the PDF. Please try again shortly.")            
 
     return {"document_id": document_id, "chunks": len(chunks)}
